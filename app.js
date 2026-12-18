@@ -116,6 +116,12 @@
   let hasLocationFix = false;
   let backendTeamJoined = false;
   let backendSyncTimer = null;
+  let courseStartedAt = null;
+  let courseFinishedAt = null;
+  let distanceMetersTotal = 0;
+  let lastTrackedPosition = null;
+  let answerResults = [];
+  let finalScreenShown = false;
   let toastTimer;
   const markers = new Map();
   const courseLine = L.polyline([], { color: "#e77742", weight: 2, opacity: 0.7, dashArray: "5 7" }).addTo(map);
@@ -199,10 +205,125 @@
     const team = currentTeam();
     if (team) localStorage.setItem(`${PROGRESS_PREFIX}${team.toLowerCase()}`, JSON.stringify(progress));
     if (backendTeamJoined && window.CapOrangeBackend) {
-      window.CapOrangeBackend.saveProgress(progress).catch((error) => {
+      window.CapOrangeBackend.saveProgress(progress, answerResults).catch((error) => {
         console.warn("Progression distante non enregistrée.", error);
       });
     }
+  }
+
+  function formatDuration(milliseconds) {
+    const totalSeconds = Math.max(0, Math.floor(milliseconds / 1000));
+    const hours = Math.floor(totalSeconds / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
+    return hours > 0
+      ? `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`
+      : `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+  }
+
+  function getAnswerStorageKey() {
+    const name = currentTeam();
+    return name ? `${PROGRESS_PREFIX}${name.toLowerCase()}:answers` : null;
+  }
+
+  function loadAnswerResults() {
+    const key = getAnswerStorageKey();
+    if (!key) return [];
+    try {
+      const saved = JSON.parse(localStorage.getItem(key) || "[]");
+      return Array.isArray(saved) ? saved : [];
+    } catch (error) {
+      console.warn("Impossible de charger les réponses.", error);
+      return [];
+    }
+  }
+
+  function saveAnswerResults() {
+    const key = getAnswerStorageKey();
+    if (key) localStorage.setItem(key, JSON.stringify(answerResults));
+  }
+
+  function calculateDistanceBetween(a, b) {
+    const radians = (degrees) => degrees * Math.PI / 180;
+    const dLat = radians(b[0] - a[0]);
+    const dLng = radians(b[1] - a[1]);
+    const value = Math.sin(dLat / 2) ** 2 +
+      Math.cos(radians(a[0])) * Math.cos(radians(b[0])) * Math.sin(dLng / 2) ** 2;
+    return 6371000 * 2 * Math.atan2(Math.sqrt(value), Math.sqrt(1 - value));
+  }
+
+  function openFinishScreen() {
+    if (testMode || finalScreenShown) return;
+    courseFinishedAt = Date.now();
+    if (!courseStartedAt) courseStartedAt = courseFinishedAt - 1;
+    const elapsed = courseFinishedAt - courseStartedAt;
+    const goodCount = answerResults.filter((result) => result.correct).length;
+    const badCount = answerResults.filter((result) => !result.correct).length;
+    const distanceKm = distanceMetersTotal / 1000;
+    const speed = elapsed > 0 ? (distanceKm / (elapsed / 3600000)) : 0;
+    const teamName = currentTeam() || "Votre équipe";
+
+    $("#finish-title").textContent = `Bravo, ${teamName} !`;
+    $("#finish-subtitle").textContent = "Vous avez relevé toutes les épreuves.";
+    $("#finish-time").textContent = formatDuration(elapsed);
+    $("#finish-distance").textContent = `${distanceKm.toFixed(2).replace(".", ",")} km`;
+    $("#finish-speed").textContent = `${speed.toFixed(1).replace(".", ",")} km/h`;
+    $("#finish-good").textContent = String(goodCount);
+    $("#finish-bad").textContent = String(badCount);
+    $("#finish-attempt-count").textContent = `${answerResults.length} TENTATIVE${answerResults.length > 1 ? "S" : ""}`;
+
+    const responseList = $("#finish-response-list");
+    responseList.innerHTML = "";
+    const uniqueResults = [];
+    const bestByCheckpoint = new Map();
+    answerResults.forEach((result) => {
+      const previous = bestByCheckpoint.get(result.checkpointId);
+      if (!previous || result.correct || (!previous.correct && result.correct)) {
+        bestByCheckpoint.set(result.checkpointId, result);
+      }
+    });
+    course.forEach((point) => {
+      const result = bestByCheckpoint.get(point.id);
+      if (result) uniqueResults.push({ point, result });
+    });
+
+    uniqueResults.forEach(({ point, result }, index) => {
+      const row = document.createElement("div");
+      row.className = `response-row ${result.correct ? "is-good" : "is-bad"}`;
+      row.innerHTML = `
+        <span class="response-status">${result.correct ? "✓" : "×"}</span>
+        <span class="response-copy"><strong>${escapeHtml(point.title)}</strong><span>${escapeHtml(result.selectedAnswer || "Sans réponse")}</span></span>
+        <span class="response-result">${result.correct ? "BONNE RÉPONSE" : `Réponse : ${escapeHtml(result.correctAnswer)}`}</span>
+      `;
+      responseList.append(row);
+    });
+
+    if (!answerResults.length) {
+      responseList.innerHTML = '<div class="response-row"><span class="response-status">—</span><span class="response-copy"><strong>Aucune réponse enregistrée</strong><span>Le parcours a été terminé en mode test ou sans tentatives</span></span></div>';
+    }
+
+    localStorage.setItem(`${PROGRESS_PREFIX}final:${teamName.toLowerCase()}`, JSON.stringify({
+      teamName,
+      elapsed,
+      distanceMeters: Math.round(distanceMetersTotal),
+      speedKmh: speed,
+      answerResults,
+      finishedAt: new Date().toISOString(),
+    }));
+
+    if (backendTeamJoined && window.CapOrangeBackend) {
+      window.CapOrangeBackend.saveFinalStats({
+        startedAt: new Date(courseStartedAt).toISOString(),
+        finishedAt: new Date(courseFinishedAt).toISOString(),
+        distanceMeters: Math.round(distanceMetersTotal),
+        speedKmh: speed,
+        answerResults,
+      }).catch((error) => console.warn("Résultats finaux non enregistrés.", error));
+    }
+
+    finalScreenShown = true;
+    const dialog = $("#finish-dialog");
+    if (!dialog.open) dialog.showModal();
   }
 
   function completedCount() {
@@ -486,12 +607,13 @@
         return;
       }
       if (testMode) finishTest();
-      questionDialog.close();
       if (next) {
+        questionDialog.close();
         map.flyTo([next.lat, next.lng], Math.max(map.getZoom(), 16), { duration: 0.8 });
         showToast("Étape validée ! La prochaine balise est débloquée.");
       } else {
-        showToast("Bravo ! Vous avez terminé le parcours.");
+        openFinishScreen();
+        questionDialog.close();
       }
       return;
     }
@@ -502,9 +624,32 @@
       return;
     }
     if (selectedAnswer !== activeQuestion.correct) {
+      if (!testMode) {
+        answerResults.push({
+          checkpointId: activeQuestion.id,
+          title: activeQuestion.title,
+          correct: false,
+          selectedAnswer: activeQuestion.answers[selectedAnswer],
+          correctAnswer: activeQuestion.answers[activeQuestion.correct],
+          at: new Date().toISOString(),
+        });
+        saveAnswerResults();
+        saveProgress();
+      }
       feedback.className = "answer-feedback";
       feedback.textContent = "Pas tout à fait… Observe bien autour de toi et réessaie.";
       return;
+    }
+    if (!testMode) {
+      answerResults.push({
+        checkpointId: activeQuestion.id,
+        title: activeQuestion.title,
+        correct: true,
+        selectedAnswer: activeQuestion.answers[selectedAnswer],
+        correctAnswer: activeQuestion.answers[activeQuestion.correct],
+        at: new Date().toISOString(),
+      });
+      saveAnswerResults();
     }
     if (!progress.includes(activeQuestion.id)) progress.push(activeQuestion.id);
     if (!testMode) saveProgress();
@@ -587,6 +732,9 @@
   });
   questionDialog.addEventListener("close", finishTest);
   $("#question-form").addEventListener("submit", answerQuestion);
+  $("#finish-close").addEventListener("click", () => {
+    $("#finish-dialog").close();
+  });
   $("#export-course").addEventListener("click", () => {
     const file = new Blob([JSON.stringify({ version: 1, city: "Orange, Vaucluse", checkpoints: course }, null, 2)], { type: "application/json" });
     const link = document.createElement("a");
@@ -620,6 +768,7 @@
 
   teamInput.value = localStorage.getItem(teamStorageKey) || "";
   progress = loadProgress(teamInput.value.trim());
+  answerResults = loadAnswerResults();
   courseCodeInput.value = localStorage.getItem(`${PROGRESS_PREFIX}course-code`) || "ORANGE84";
   teamNumberInput.value = localStorage.getItem(`${PROGRESS_PREFIX}team-number`) || "1";
 
@@ -637,6 +786,10 @@
       const session = await window.CapOrangeBackend.join(code, name, number);
       course = session.route;
       progress = session.completed || [];
+      answerResults = session.team.answer_results || loadAnswerResults();
+      distanceMetersTotal = Number(session.team.distance_meters || 0);
+      if (session.team.started_at) courseStartedAt = new Date(session.team.started_at).getTime();
+      if (!courseStartedAt) courseStartedAt = Date.now();
       backendTeamJoined = true;
       localStorage.setItem(teamStorageKey, name);
       localStorage.setItem(`${PROGRESS_PREFIX}course-code`, code.toUpperCase());
@@ -713,6 +866,12 @@
         showToast("Le GPS a renvoyé une position invalide. Réessaie.");
         return;
       }
+      if (!courseStartedAt && !testMode) courseStartedAt = Date.now();
+      if (lastTrackedPosition) {
+        const movement = calculateDistanceBetween(lastTrackedPosition, location);
+        if (movement > 2 && movement < 500) distanceMetersTotal += movement;
+      }
+      lastTrackedPosition = location;
       if (!userAccuracyCircle) {
         userAccuracyCircle = L.circle(location, {
           radius: accuracy,

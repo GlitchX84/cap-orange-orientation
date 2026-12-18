@@ -27,9 +27,21 @@ create table if not exists public.teams (
   team_number integer not null check (team_number between 1 and 4),
   name text not null,
   completed_checkpoint_ids jsonb not null default '[]'::jsonb,
+  started_at timestamptz,
+  finished_at timestamptz,
+  distance_meters integer not null default 0,
+  speed_kmh double precision not null default 0,
+  answer_results jsonb not null default '[]'::jsonb,
   created_at timestamptz not null default now(),
   unique (course_id, team_number)
 );
+
+alter table public.teams
+  add column if not exists started_at timestamptz,
+  add column if not exists finished_at timestamptz,
+  add column if not exists distance_meters integer not null default 0,
+  add column if not exists speed_kmh double precision not null default 0,
+  add column if not exists answer_results jsonb not null default '[]'::jsonb;
 
 create table if not exists public.team_routes (
   team_id uuid not null references public.teams(id) on delete cascade,

@@ -200,6 +200,30 @@
         <button class="close-question" type="button">Plus tard</button>
       </form>
     </dialog>
+    <dialog id="finish-dialog" class="modal finish-modal">
+      <div class="finish-screen" id="finish-screen">
+        <div class="finish-confetti" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="finish-badge" aria-hidden="true">
+          <svg viewBox="0 0 56 56" fill="none"><circle cx="28" cy="28" r="25" fill="#eaf2ed"/><path d="M28 9.5a18.5 18.5 0 1 0 18.5 18.5A18.5 18.5 0 0 0 28 9.5Zm0 5.2 2.8 8.6 9 .1-7.2 5.3 2.7 8.7-7.3-5.2-7.3 5.2 2.7-8.7-7.2-5.3 9-.1 2.8-8.6Z" fill="#2f6652"/></svg>
+        </div>
+        <div class="finish-kicker">PARCOURS TERMINÉ</div>
+        <h2 id="finish-title">Bravo, équipe !</h2>
+        <p class="finish-subtitle" id="finish-subtitle">Vous avez relevé toutes les épreuves.</p>
+        <div class="finish-stats">
+          <div class="finish-stat"><span class="finish-stat-icon">◷</span><strong id="finish-time">00:00</strong><small>Temps total</small></div>
+          <div class="finish-stat"><span class="finish-stat-icon">↗</span><strong id="finish-distance">0,00 km</strong><small>Distance</small></div>
+          <div class="finish-stat"><span class="finish-stat-icon">≈</span><strong id="finish-speed">0,0 km/h</strong><small>Vitesse moyenne</small></div>
+        </div>
+        <div class="answer-summary">
+          <div class="summary-score summary-score-good"><strong id="finish-good">0</strong><span>Bonnes réponses</span></div>
+          <div class="summary-divider"></div>
+          <div class="summary-score summary-score-bad"><strong id="finish-bad">0</strong><span>Mauvaises réponses</span></div>
+        </div>
+        <div class="response-heading"><span>Résultat des balises</span><span id="finish-attempt-count">0 TENTATIVE(S)</span></div>
+        <div class="response-list" id="finish-response-list"></div>
+        <button class="button button-primary finish-close" id="finish-close" type="button">Revoir la carte <span>→</span></button>
+      </div>
+    </dialog>
     <div class="live-region" id="live-region" aria-live="polite"></div>
 
     <script

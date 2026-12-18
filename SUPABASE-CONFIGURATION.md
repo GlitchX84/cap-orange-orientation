@@ -24,6 +24,8 @@ Dans le mode parcours :
 
 Les progressions sont enregistrées dans Supabase selon la table `teams`.
 
+À la fin du parcours, l’application affiche aussi le temps total, la distance GPS, la vitesse moyenne et le détail des réponses bonnes ou mauvaises. Ces informations sont enregistrées dans `teams.started_at`, `teams.finished_at`, `teams.distance_meters`, `teams.speed_kmh` et `teams.answer_results`.
+
 ## Sécurité
 
 Ne mets jamais la clé `service_role` dans ce site. La clé publishable est prévue pour être visible côté navigateur. Les règles actuelles sont volontairement simples pour un prototype ; pour l’événement réel, ajoute une authentification et des politiques RLS plus strictes.

@@ -96,14 +96,38 @@
     };
   }
 
-  async function saveProgress(completedIds) {
+  async function saveProgress(completedIds, answerResults) {
     if (!team) return false;
     const { error } = await client
       .from("teams")
-      .update({ completed_checkpoint_ids: completedIds })
+      .update({
+        completed_checkpoint_ids: completedIds,
+        answer_results: answerResults || [],
+      })
       .eq("id", team.id);
     if (error) throw error;
     team.completed_checkpoint_ids = completedIds;
+    return true;
+  }
+
+  async function saveFinalStats(stats) {
+    if (!team) return false;
+    const { error } = await client
+      .from("teams")
+      .update({
+        started_at: stats.startedAt,
+        finished_at: stats.finishedAt,
+        distance_meters: stats.distanceMeters,
+        speed_kmh: stats.speedKmh,
+        answer_results: stats.answerResults,
+      })
+      .eq("id", team.id);
+    if (error) throw error;
+    team.started_at = stats.startedAt;
+    team.finished_at = stats.finishedAt;
+    team.distance_meters = stats.distanceMeters;
+    team.speed_kmh = stats.speedKmh;
+    team.answer_results = stats.answerResults;
     return true;
   }
 
@@ -111,6 +135,7 @@
     init,
     join,
     saveProgress,
+    saveFinalStats,
     getTeam: () => team,
     getRoute: () => route,
   };
