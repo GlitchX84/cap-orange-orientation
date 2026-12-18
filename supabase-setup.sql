@@ -115,9 +115,9 @@ declare
   i integer;
   route_ids uuid[];
 begin
-  select id into course_id from public.courses where code = 'ORANGE84';
+  select c.id into course_id from public.courses c where c.code = 'ORANGE84';
 
-  delete from public.checkpoints where course_id = course_id;
+  delete from public.checkpoints cp where cp.course_id = course_id;
 
   insert into public.checkpoints (course_id,title,question,answers,correct_answer,lat,lng,radius)
   values (course_id,'Le théâtre antique','Depuis quelle année le théâtre antique d’Orange est-il inscrit au patrimoine mondial de l’UNESCO ?','["1975","1981","1994","2007"]'::jsonb,2,44.13605,4.80854,65)
@@ -162,7 +162,7 @@ begin
     on conflict (course_id,team_number) do update set team_number = excluded.team_number
     returning id into team_id;
 
-    delete from public.team_routes where team_id = team_id;
+    delete from public.team_routes tr where tr.team_id = team_id;
     if team_number = 1 then
       route_ids := array[theatre_id,cathedral_id,rimbaud_id,mairie_id,museum_id,church_id,colline_id,arc_id];
     elsif team_number = 2 then
