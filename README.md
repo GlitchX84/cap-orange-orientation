@@ -12,6 +12,7 @@ Ouvrir `index.html` dans un navigateur moderne, ou servir le dossier avec un ser
 - **Suivi GPS** : le bouton de localisation active ou arrête le suivi en direct. Le point bleu indique la position rapportée par l’appareil, le cercle bleu la précision estimée ; la carte suit les déplacements tant que le suivi est actif.
 - **Enseignant** : cliquez sur « Ajouter une balise », puis sur la carte pour la placer. Renseignez le nom, la question, quatre réponses, la bonne réponse et le rayon de validation. Les balises peuvent être modifiées, supprimées ou déplacées en faisant glisser leur repère sur la carte.
 - **Importer / exporter** : utilisez les boutons du mode enseignant pour partager un fichier JSON du parcours entre appareils.
+- **Supabase** : renseignez le code de course `ORANGE84`, le nom de l’équipe et son numéro 1 à 4. Consultez `SUPABASE-CONFIGURATION.md`, puis exécutez `supabase-setup.sql` dans SQL Editor pour créer les données et les quatre parcours.
 
 ## Limites du prototype
 
